@@ -1,0 +1,1 @@
+{"name":"fulfillment-wms-ps-system","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/access.test.mjs"}}

@@ -7,3 +7,9 @@ __pycache__/
 *.sqlite
 *.sqlite3
 .DS_Store
+
+# Hosted build and local runtime state
+dist/
+.openai/
+node_modules/
+.wrangler/
