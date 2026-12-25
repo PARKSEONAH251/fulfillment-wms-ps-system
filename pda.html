@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10283a">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="PS 작업자를 위한 가상 출고중단 PDA 관리 화면">
+<title>WMS Plus PDA · 출고중단 관리</title><link rel="manifest" href="pda.webmanifest"><link rel="apple-touch-icon" href="pda-192.png"><link rel="stylesheet" href="pda.css">
+</head>
+<body>
+<div class="workstation"><div class="desktop-intro"><a class="desktop-brand" href="index.html"><span class="logo">W+</span> WMS Plus</a><div class="desktop-copy"><span class="kicker">MOBILE OPERATIONS</span><h1>주문과 토트를<br>한 번에 확인.</h1><p>PS 작업자가 PDA에서 중단 주문의 전체 상품과 집품 토트를 조회하고, 운송장·배송 서비스·중단 사유를 현장에서 확인하는 모바일 프로토타입입니다.</p><div class="flow"><span>라인 선택</span><b>·</b><span>주문·토트 조회</span><b>·</b><span>PS 처리</span></div><p class="desktop-note">모의 데이터 · 실제 WMS와 연결되지 않음</p></div><a class="back-desktop" href="index.html">PC 운영 대시보드</a></div>
+<main class="device" aria-label="PDA 출고중단 관리">
+<header class="device-header"><div class="brand"><span class="logo">W+</span><div><strong>WMS Plus PDA</strong><small>FC-01 · OUTBOUND PS</small></div></div><span class="demo">DEMO</span></header>
+<div class="device-body" id="pda-root"></div>
+<nav class="bottom-nav" aria-label="PDA 메뉴"><button data-screen="queue" aria-current="page"><span>▦</span>중단 목록</button><button data-screen="scan"><span>▥</span>상품 조회</button><button data-screen="totes"><span>▣</span>토트 조회</button><button data-screen="history"><span>◷</span>처리 이력</button><a href="index.html"><span>▤</span>PC WMS</a></nav>
+<div class="device-footer">가상 데이터 전용 · PS 처리 기록은 현재 브라우저에만 저장됩니다.</div>
+</main></div><script src="data.js"></script><script src="pda-core.js"></script><script src="pda.js"></script>
+</body></html>
