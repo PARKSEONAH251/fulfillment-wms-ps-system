@@ -5,7 +5,7 @@ const PDA = (() => {
   const lines=packingZones.flatMap(z=>z.rebin?rebinLines.map(l=>z.id+"-"+l):[z.id]);
   const demoCases=records.filter(r=>r.status==="HOLD").map(r=>{
     const n=Number(r.id.split("-")[1]),v=r.events.find(e=>e.stage==="VERIFY"&&e.status==="FAIL");
-    return {...r,holdTime:v.time,verifier:v.worker,location:"PS-"+r.zone.slice(-1)+"-"+String(n%4+1).padStart(2,"0"),priority:n%4===0?"우선":"일반"};
+    return {...r,holdTime:v.time,verifier:v.cuCode||v.worker,location:"PS-"+r.zone.slice(-1)+"-"+String(n%4+1).padStart(2,"0"),priority:n%4===0?"우선":"일반"};
   });
   const orders=deliveryOrders.map(o=>({...o,holds:demoCases.filter(r=>r.orderId===o.id)}));
   const affectedOrders=orders.filter(o=>o.holds.length).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
@@ -20,13 +20,13 @@ const PDA = (() => {
     if(state.some(s=>s!=="OPEN"))return "WORKING";
     return "OPEN";
   }
-  function orderMatches(o,q){return [o.id,o.tracking,o.destination,o.service,o.line,o.legacyLine,packZoneLabel(o.packZone),o.rebinLine||""].some(v=>v.toLowerCase().includes(q))||o.items.some(r=>[r.id,r.name,r.sku,r.barcode,r.outSku,...toteSearchValues(r.tote,r.toteLegacy)].some(v=>v.toLowerCase().includes(q)));}
+  function orderMatches(o,q){return [o.id,o.tracking,o.shipmentNo||"",o.legacyTracking,o.destination,o.service,o.line,o.legacyLine,packZoneLabel(o.packZone),o.rebinLine||""].some(v=>v.toLowerCase().includes(q))||o.items.some(r=>[r.id,r.name,r.sku,r.barcode,r.outSku,...toteSearchValues(r.tote,r.toteLegacy)].some(v=>v.toLowerCase().includes(q)));}
   function filter(data,{line="all",zone="all",bank="all",view="active",query=""}={}){
     const q=query.trim().toLowerCase();
     return affectedOrders.filter(o=>(zone==="all"||o.packZone===zone)&&(bank==="all"||o.rebinLine?.startsWith(bank))&&(line==="all"||o.line===line||o.legacyLine===line)&&(view==="all"||(view==="active"?orderStatus(data,o)!=="DONE":orderStatus(data,o)==="DONE"))&&(!q||orderMatches(o,q)));
   }
   function findTotes(query=""){
-    const q=query.trim().toLowerCase();return toteGroups.filter(t=>!q||toteIdMatches(t.id,t.legacy,q)||t.picker.toLowerCase()===q);
+    const q=query.trim().toLowerCase();return toteGroups.filter(t=>!q||toteIdMatches(t.id,t.legacy,q)||t.picker.toLowerCase()===q||t.pickerCu.toLowerCase()===q||t.physicalTote.toLowerCase()===q);
   }
   function transition(data,id,action,{actor="DEMO-PS-01",note="",scan="",checked=false,now=new Date().toISOString()}={}){
     const item=demoCases.find(r=>r.id===id);if(!item)throw Error("직접 중단된 상품만 PS 처리할 수 있습니다.");

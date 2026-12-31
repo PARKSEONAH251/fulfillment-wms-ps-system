@@ -6,6 +6,12 @@ const products=[
 {barcode:"8800000001004",sku:"SKU-1004",name:"코튼 타월 3매"},
 {barcode:"8800000001005",sku:"SKU-1005",name:"휴대용 충전 케이블"},
 {barcode:"8800000001006",sku:"SKU-1006",name:"스테인리스 물병"}];
+// Randomly generated once for the fictional staff, stable across devices.
+const demoCuCodes = ["E855294", "I903946", "W951469", "H525069", "R600119", "X599662", "K666184", "N624710", "H122949", "Z864486", "N731459", "T267008", "T207958", "Q066166", "P350305", "H667399"];
+products.forEach((p,i)=>{
+ p.inventoryId="INV-FC01-"+String(10001+i);
+ p.onShelf=[128,76,56,194,85,97][i];
+});
 const stages=["PICK","VERIFY","PACK","SHIP"];
 const stageNames={PICK:"집품",VERIFY:"검증",PACK:"포장",SHIP:"출고"};
 const reasons=["상품 불일치","수량 불일치","바코드 미인식","라벨 불일치"];
@@ -23,11 +29,12 @@ for(let d=0;d<counts.length;d++){for(let i=0;i<counts[d];i++){
  const reason=error?reasons[(n+Math.floor(n/11))%reasons.length]:null;
  const start=13*60+(i*13+d*9)%420, gap=8+n%11, q=1+n%4;
  const time=min=>date+" "+String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0");
+ const packer="DEMO-PACK-"+String((n+3)%8+1).padStart(2,"0");
  const events=stages.map((stage,j)=>{
  const status=held&&j>1?"PENDING":j===1&&error?"FAIL":"PASS";
- return {stage,status,worker:status==="PENDING"?null:"DEMO-"+stage+"-"+String((n+j*3)%8+1).padStart(2,"0"),time:status==="PENDING"?null:time(start+j*gap),reason:j===1?reason:null};
+ return {stage,status,worker:status==="PENDING"?null:(stage==="VERIFY"||stage==="PACK")?packer:"DEMO-"+stage+"-"+String((n+j*3)%8+1).padStart(2,"0"),time:status==="PENDING"?null:time(start+j*gap),reason:j===1?reason:null};
  });
- if(error&&!held){events.splice(2,0,{stage:"VERIFY",status:"PASS",worker:"DEMO-VERIFY-"+String((n+5)%8+1).padStart(2,"0"),time:time(start+gap+3),reason:null});}
+ if(error&&!held){events.splice(2,0,{stage:"VERIFY",status:"PASS",worker:packer,time:time(start+gap+3),reason:null});}
  records.push({...p,id:"OB-"+String(n).padStart(5,"0"),outSku:"OUT-SKU-"+String(n).padStart(5,"0"),tote:"TOTE-"+String(1000+n),date,qty:q,zone:"ZONE-"+["A","B","C"][n%3],status:held?"HOLD":"SHIPPED",error,reason,events,minutes:held?null:gap*3});
 }}
 
@@ -103,14 +110,17 @@ for(const date of [...new Set(records.map(r=>r.date))]){
 // Synthetic worker directory / tote-level process codes (not production WMS definitions).
 const demoWorkerNames={
  PICK:["김하늘","이서준","박지우","최민준","정수민","한도윤","윤서연","장유진"],
- VERIFY:["서지민","김도현","최하린","박서윤","윤지훈","이수아","정현우","한유나"],
- PACK:["이준호","김나연","장민서","윤현서","박유림","최서진","정다은","한지호"],
+ PACK:["서지민","김도현","최하린","박서윤","윤지훈","이수아","정현우","한유나"],
  SHIP:["오지수","김지환","이해민","서유빈","박도연","최정우","윤하준","정소희"]
 };
 function demoWorkerName(worker){
  if(!worker)return null;
  const m=worker.match(/^DEMO-(PICK|VERIFY|PACK|SHIP)-(\d+)$/);
- return m?demoWorkerNames[m[1]][Number(m[2])-1]||worker:worker;
+ return m?demoWorkerNames[m[1]==="VERIFY"?"PACK":m[1]][Number(m[2])-1]||worker:worker;
+}
+function demoCuCode(worker){
+ const match=/^DEMO-(PICK|PACK)-(0[1-8])$/.exec(worker||"");
+ return match?demoCuCodes[(match[1]==="PACK"?8:0)+Number(match[2])-1]:null;
 }
 const outboundFormats=["멀티","싱글","팩 2.5","팩 3.9","팩 1.2"];
 toteGroups.forEach((t,i)=>{
@@ -119,9 +129,11 @@ toteGroups.forEach((t,i)=>{
  const floor=i%2===0?6:4;
  const packingWork=format==="멀티"?(workType==="오토멀티"?"오토멀티 포장":"멀티 포장"):format==="싱글"?"싱글 포장":format+" 포장";
  const packingStation=packingWork+" · "+String(i%8+1).padStart(2,"0")+"번 슈트";
+ t.physicalTote="CART-"+String(10001+i);
+ t.pickerCu=demoCuCode(t.picker);
  Object.assign(t,{pickerName:demoWorkerName(t.picker),outboundFormat:format,workType,pickFloor:floor,packingWork,packingStation});
  for(const r of t.items){
-   Object.assign(r,{pickerName:t.pickerName,outboundFormat:format,workType,pickFloor:floor,packingWork,packingStation});
+   Object.assign(r,{physicalTote:t.physicalTote,pickerName:t.pickerName,outboundFormat:format,workType,pickFloor:floor,packingWork,packingStation});
    for(const e of r.events){
      e.workerName=demoWorkerName(e.worker);
      e.workArea=e.stage==="PICK"?floor+"층 집품":e.stage==="VERIFY"||e.stage==="PACK"?packingStation:r.line+" 출고";
@@ -201,3 +213,44 @@ toteGroups.forEach((t,i)=>{
  Object.assign(t,{motion,motionCheckpoint:checkpoint,motionReason:reason,motionTime:observed});
  for(const r of t.items)Object.assign(r,{motion,motionCheckpoint:checkpoint,motionReason:reason,motionTime:observed});
 });
+
+// A verifier is the packer. A failed verification never fabricates a PACK completion.
+for(const row of records){
+ for(const event of row.events)event.cuCode=demoCuCode(event.worker);
+ row.inVirtualTote=["IN_PROGRESS","HOLD"].includes(row.status);
+}
+
+// Cancelled outbound allocations remain unavailable until the stock is released.
+// These FC-01 examples are separate from the active shipment and PS datasets.
+const cancelledStock=products.flatMap((p,index)=>Array.from({length:[2,1,0,2,3,1][index]},(_,i)=>{
+ const key=index*10+i;
+ const worker="DEMO-PICK-"+String(key%8+1).padStart(2,"0");
+ const date=demoDateOffset(-i);
+ return {barcode:p.barcode,id:"CXL-"+String(80001+key),qty:i+1,
+  date,location:"6F-C0"+(index+1)+"-B02-L03",physicalTote:"CART-"+(20000+key),
+  virtualTote:"VT-"+(90001+key),picker:demoWorkerName(worker),cuCode:demoCuCode(worker),
+  pickedAt:date+" 10:1"+i,cancelledAt:date+" 10:3"+i,status:"OUT"};
+}));
+
+// Fixed random suffixes keep this synthetic shipment catalogue consistent across devices.
+// Auto-bag machines own their 13-digit waybill and never receive a six-digit alternate.
+const issuedNumbers = ["645705", "773166", "696423", "689273", "790863", "1051331693813", "1089516987844", "1058580527996", "688294", "682184", "777417", "677033", "660333", "1057567137828", "1073554687827", "1032799041126", "730966", "696724", "637919", "736527", "665996", "1060216081924", "1037705548598", "1052260301130", "624680", "744563", "651648", "646105", "739154", "1087421240960", "1055238661698", "1008309355108", "629638", "603758", "772443", "686208", "626031", "1074329410986", "1082913401405", "1095139457133", "724038", "628714", "601152", "781578", "607165", "1072150327480", "1046738342840", "1067401071907", "607314", "721001", "672744", "687778", "761351", "1042351796013", "1033887965806", "1051474444491", "673761", "694738", "765972", "620701", "646434", "1043722831410", "1030342783731", "1053757512725", "723811", "673073", "690665", "707106", "680744", "1024071132628", "1039568051031", "1033954002899", "668999", "767882", "690387", "604136", "750240", "1072029135149", "1034337693057", "1066628931568", "616110", "613080", "756749", "636478", "619896", "1048128568963", "1004789633242", "1007856688275", "793968", "688816"];
+deliveryOrders.forEach((order,i)=>{
+ const number=issuedNumbers[i],machine=number.startsWith("10");
+ const ids={shipmentNo:machine?null:number,legacyTracking:order.tracking,tracking:machine?number:order.tracking,
+  shipmentType:machine?"포장기계":number.startsWith("7")?"간선":"일반"};
+ for(const item of [order,...order.items])Object.assign(item,ids);
+ for(const event of [order.labelPrint,...order.items.map(r=>r.labelPrint)])event.tracking=ids.tracking;
+});
+const pmsIssues=[
+ ["과집","SURPLUS"],["오집","MISPICK"],["미집","MISSING"],["과출","OVERAGE"],
+ ["크로스","CROSSED"],["파손","DAMAGED"],["수량이슈","RECOUNT"],["바코드오류","BARCODE"],
+ ["취소","REVOKED"],["출고검증오류","RECHECK"]
+].map(([label,code])=>({label,code}));
+function matchesShipment(o,value){
+ const q=value.trim().toUpperCase();
+ return !!q&&[o.tracking,o.shipmentNo,o.legacyTracking].includes(q);
+}
+function shipmentLabel(o){
+ return o.shipmentNo?o.shipmentType+" · 출고고유번호 "+o.shipmentNo:"포장기계 · 13자리 운송장 전용";
+}

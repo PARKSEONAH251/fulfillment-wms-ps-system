@@ -11,7 +11,9 @@ for(const name of await readdir(source)){
 }
 const manifest=await readFile(resolve(root,".openai/hosting.json"),"utf8").catch(()=>readFile(resolve(root,"hosting.example.json"),"utf8"));
 const config=JSON.parse(manifest);if(config.static||config.d1!=="DB")throw Error("Hosted mode requires Worker manifest and DB binding");
-const code="const ASSET_MAP="+JSON.stringify(files)+";\nconst PORTAL_CSS="+JSON.stringify(await readFile(resolve(root,"worker/portal.css"),"utf8"))+";\n"+await readFile(resolve(root,"worker/index.js"),"utf8");
+// Use the same fictional worker roster and work rows on the server and clients.
+const dataset=await readFile(resolve(source,"data.js"),"utf8");
+const code="function warehouseSnapshot(){\n"+dataset+"\nreturn {records,demoCuCodes,demoToday,pmsIssues,toteDisplayId};\n}\nconst ASSET_MAP="+JSON.stringify(files)+";\nconst PORTAL_CSS="+JSON.stringify(await readFile(resolve(root,"worker/portal.css"),"utf8"))+";\n"+await readFile(resolve(root,"worker/index.js"),"utf8");
 await rm(dist,{recursive:true,force:true});await mkdir(resolve(dist,"server"),{recursive:true});await mkdir(resolve(dist,".openai"),{recursive:true});
 await writeFile(resolve(dist,"server/index.js"),code);
 await writeFile(resolve(dist,".openai/hosting.json"),manifest);

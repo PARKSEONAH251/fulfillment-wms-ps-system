@@ -1,1 +1,1 @@
-{"name":"fulfillment-wms-ps-system","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/access.test.mjs scripts/identifier.test.mjs scripts/pda-note.test.mjs scripts/kpi.test.mjs"}}
+{"name":"fulfillment-wms-ps-system","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test scripts/access.test.mjs scripts/identifier.test.mjs scripts/pda-note.test.mjs scripts/kpi.test.mjs scripts/inventory.test.mjs"}}
