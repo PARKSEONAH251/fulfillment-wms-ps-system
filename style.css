@@ -25,3 +25,17 @@
 .kpi-request{text-align:left;position:relative;color:inherit;cursor:pointer;font:inherit;display:block;width:100%;transition:border-color .15s,box-shadow .15s}.kpi-request:hover,.kpi-request:focus-visible{border-color:#159d90;box-shadow:0 0 0 2px #cceee6;outline:none}.kpi-request .kpi-top{display:flex}.kpi-request-link{display:block;color:#007e72;font-weight:750;font-size:12px;margin-top:7px}.request-dialog{width:min(1100px,calc(100vw - 28px))}.request-notice{background:#eaf6f3;color:#27665e;border-radius:7px;padding:11px;font-size:13px;line-height:1.5;margin:0 0 12px}.request-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.request-filters input{flex:1;min-width:180px}.request-filters select{min-width:120px}.request-results-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:10px 0;font-size:13px;color:#50697a}.request-table{background:white;border:1px solid #dce7eb;border-radius:8px}.request-table table{min-width:820px}.request-table th,.request-table td{padding:10px 12px}.request-table .tote-link{font-size:13px}.request-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;font-size:13px;color:#52697a}.request-pagination button:disabled{opacity:.4;cursor:default}.request-detail{padding:15px;border:1px solid #dce7eb;border-radius:9px;background:white;scroll-margin-top:85px}.request-detail .panel-head{margin-bottom:10px}.request-detail .detail-grid{margin:10px 0;gap:10px}.request-detail .tablewrap table{min-width:485px}.request-hint{background:#edf2f5;padding:12px;border-radius:7px;color:#64798a;font-size:13px}.request-detail .live-note{overflow-wrap:anywhere}@media(max-width:620px){.request-filters input{flex-basis:100%}.request-filters select{flex:1}.request-dialog .history-dialog-body{padding:12px}}
 
 .session-bar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;font-size:12px;color:#536b78}.session-bar a{font-weight:750;color:#007d71;text-decoration:underline;text-underline-offset:2px}.session-bar span{font-weight:650}@media(max-width:730px){.session-bar{justify-content:flex-start;margin:0 0 9px}}
+
+/* Keep shipment filters and exact product lookup in separate views. */
+.ship-modes{display:flex;gap:20px;border-bottom:1px solid #cfdbe4;margin-bottom:18px}
+.ship-modes button{padding:10px 5px 12px;font:inherit;font-size:16px;font-weight:700;border:0;border-bottom:3px solid transparent;color:#526579;cursor:pointer;background:transparent}
+.ship-modes button:hover,.ship-modes button[aria-pressed=true]{color:#006f65;border-bottom-color:#008e81}
+.ship-modes button:focus-visible,.identifier-card button:focus-visible,.trace-results button:focus-visible{outline:3px solid #087467;outline-offset:2px}
+.identifier-card:focus-within{border-color:#008e81}
+.identifier-card .identifier-input input{font-size:14px}
+.identifier-card .identifier-head .chip{font-size:13px;padding:4px 7px}
+.search-panel .query-footnote,.trace-results .panel-head p{overflow-wrap:anywhere;font-size:14px}
+.trace-results .panel-head>div{min-width:0}
+.trace-results td,.trace-results th,.trace-results .history-link{font-size:14px}
+.trace-results .trace-pagination{flex-wrap:wrap}
+@media(max-width:560px){.ship-modes{gap:6px}.ship-modes button{flex:1}.identifier-card .identifier-input input{font-size:16px}}

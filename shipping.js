@@ -21,6 +21,15 @@ function shipFind(f=shippingState){
 function shipSelectOptions(items,current){return '<option value="all">전체</option>'+items.map(v=>'<option '+(v===current?"selected":"")+'>'+v+'</option>').join("");}
 function shipFilterField(label,name,html){return '<label class="ship-field"><span>'+label+'</span>'+html+'</label>';}
 function shipping(){
+ const byId=state.shippingMode==="identifier";
+ const heading=head("SHIPMENT MANAGEMENT","출고관리","운송장별로 배송 주문을 관리하거나 상품 식별자로 공정 이력을 확인합니다.");
+ const switcher=`<div class="ship-modes" role="group" aria-label="출고 조회 방식">
+  <button type="button" data-ship-mode="tracking" aria-pressed="${!byId}">운송장 조회</button>
+  <button type="button" data-ship-mode="identifier" aria-pressed="${byId}">식별자별 조회</button>
+ </div>`;
+ return heading+switcher+(byId?trace():trackingSearch());
+}
+function trackingSearch(){
  shipData=shipLoad();const rows=shipFind(),pages=Math.max(1,Math.ceil(rows.length/15));shippingState.page=Math.min(pages,shippingState.page);const from=(shippingState.page-1)*15;
  const o=PDA.getOrder(shippingState.selected),m=o?shipInfo(o):null;
  const detail=o?'<section class="panel ship-detail"><div class="panel-head"><div><h2>운송장 상세 · '+o.tracking+'</h2><p>'+o.id+' · '+o.destination+' · '+o.line+'</p></div><span class="tag '+(m.workflow==="출고중단"?"warn":"")+'">'+m.workflow+'</span></div>'+
@@ -28,8 +37,7 @@ function shipping(){
  '<div class="ship-action"><label class="ship-field"><span>운송장 출력 형태</span><select id="ship-print-format">'+shipFormats.map(f=>'<option '+(f===m.format?"selected":"")+'>'+f+'</option>').join("")+'</select></label><div class="controls"><button class="secondary" id="ship-reset">상태 초기화</button><button class="primary" id="ship-preview">운송장 재출력</button></div></div><p class="query-footnote">초기화는 가상 출력·관리 상태만 재확인 대기로 변경하며 중단 품목이나 실제 출고 상태를 강제로 해제하지 않습니다.</p>'+
  (shippingState.notice?'<div class="insight" role="status">'+escapeHTML(shippingState.notice)+'</div>':'')+
  (shippingState.preview?shipPreview(o):'')+'<h3 style="margin-top:20px">운송장 업무 이력</h3>'+(m.history.length?'<div class="tablewrap"><table><thead><tr><th>일시</th><th>작업자</th><th>작업</th><th>출력형태</th></tr></thead><tbody>'+m.history.slice().reverse().map(e=>'<tr><td>'+escapeHTML(e.time)+'</td><td>DEMO-ADMIN-01</td><td>'+escapeHTML(e.action)+'</td><td>'+escapeHTML(e.format)+'</td></tr>').join("")+'</tbody></table></div>':'<p>등록된 업무 이력이 없습니다.</p>')+'</section>':'<section class="panel empty">검색 결과의 운송장을 선택하면 상세 정보와 출력 관리가 표시됩니다.</section>';
- return head("SHIPMENT MANAGEMENT","출고관리","운송장 단위로 출고 주문, 워크프로세스 및 출력 이력을 관리합니다.")+
- '<section class="panel"><div class="panel-head"><div><h2>운송장 · 출고 조건 검색</h2><p>가상 주문 '+PDA.orders.length+'건 · 입력한 조건은 함께 적용됩니다.</p></div><button type="button" class="chip" data-ship-sample>DEMO-TRK-00008 샘플</button></div><form id="ship-search"><div class="ship-filters">'+
+ return '<section class="panel"><div class="panel-head"><div><h2>운송장 · 출고 조건 검색</h2><p>가상 주문 '+PDA.orders.length+'건 · 입력한 조건은 함께 적용됩니다.</p></div><button type="button" class="chip" data-ship-sample>DEMO-TRK-00008 샘플</button></div><form id="ship-search"><div class="ship-filters">'+
  shipFilterField("운송장 번호","tracking",'<input name="tracking" value="'+escapeHTML(shippingState.tracking)+'" placeholder="DEMO-TRK-00008">')+
  shipFilterField("SKU / OUT SKU ID","sku",'<input name="sku" value="'+escapeHTML(shippingState.sku)+'" placeholder="SKU-1001">')+
  shipFilterField("배송형태","service",'<select name="service">'+shipSelectOptions(deliveryServices,shippingState.service)+'</select>')+
@@ -43,6 +51,13 @@ function shipPreview(o){const m=shipInfo(o),format=shipData[o.id]?.format||m.for
 function shipRecord(id,action,format){const o=PDA.getOrder(id);if(!o)return;const prior=shipData[id]||{},row={...prior,format,output:action==="상태 초기화"?"출력 대기":"재출력 요청",reset:action==="상태 초기화"?true:!!prior.reset,history:[...(prior.history||[]),{action,format,time:new Date().toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}]};shipData={...shipData,[id]:row};shippingState.notice=shipSave()?action+" 기록을 저장했습니다.":"저장소 오류: 작업 기록을 저장하지 못했습니다.";}
 function clearShip(){Object.assign(shippingState,{tracking:"",sku:"",service:"all",workflow:"all",format:"all",output:"all",other:"",selected:null,page:1,notice:"",preview:false});}
 function bindShipping(){
+ document.querySelectorAll("[data-ship-mode]").forEach(button=>button.addEventListener("click",()=>{
+  const mode=button.dataset.shipMode;
+  if(state.shippingMode===mode)return;
+  state.shippingMode=mode;
+  render();
+  document.querySelector(mode==="identifier"?"#query-barcode":"#ship-search input")?.focus();
+ }));
  const form=document.querySelector("#ship-search");if(!form)return;
  form.addEventListener("submit",e=>{e.preventDefault();for(const k of ["tracking","sku","service","workflow","format","output","other"])shippingState[k]=form.elements[k].value.trim();shippingState.page=1;shippingState.selected=null;shippingState.preview=false;shippingState.notice="";render();});
  document.querySelector("#ship-clear").addEventListener("click",()=>{clearShip();render();});
