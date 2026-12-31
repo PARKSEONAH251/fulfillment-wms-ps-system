@@ -92,7 +92,7 @@ function updateLive(){
  for(const [id,fn] of parts){const el=document.querySelector(id);if(el){const scroll=el.scrollTop,left=el.scrollLeft;el.innerHTML=fn();el.scrollTop=scroll;el.scrollLeft=left;}}
  const toggle=document.querySelector('[data-live-action="toggle"]');if(toggle)toggle.textContent=liveOutbound.running?"일시정지":"재생";
  const all=document.querySelector('[data-live-motion="all"]');if(all)all.setAttribute("aria-pressed",String(liveUi.filter==="all"));
- refreshRequests();
+ if(requestUi.live)refreshRequests();
 }
 function bindLive(){document.querySelector("#live-motion-search")?.addEventListener("submit",e=>{e.preventDefault();liveUi.query=e.target.elements.query.value;updateLive();});}
 function liveClick(b){

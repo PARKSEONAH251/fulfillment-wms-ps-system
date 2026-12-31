@@ -23,13 +23,71 @@ CREATE TABLE IF NOT EXISTS events (
  stage TEXT NOT NULL, status TEXT NOT NULL, worker TEXT, time TEXT, reason TEXT, worker_name TEXT, work_area TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_events_outbound ON events(outbound_id);
--- KPI: verify errors counted once per outbound
-SELECT o.date, COUNT(*) AS total,
- SUM(CASE WHEN o.status='SHIPPED' THEN 1 ELSE 0 END) AS shipped,
- SUM(CASE WHEN EXISTS (
- SELECT 1 FROM events e WHERE e.outbound_id=o.id AND e.stage='VERIFY' AND e.status='FAIL'
- ) THEN 1 ELSE 0 END) AS error_orders
-FROM outbound o GROUP BY o.date ORDER BY o.date;
+-- Local analysis only. PS events are reduced to status and elapsed time before export.
+CREATE TABLE IF NOT EXISTS ps_snapshot (
+ outbound_id TEXT PRIMARY KEY REFERENCES outbound(id),
+ status TEXT NOT NULL CHECK(status IN ('OPEN','WORKING','DONE')),
+ duration_ms INTEGER CHECK(duration_ms >= 0)
+);
+
+-- Each outbound line contributes at most once. Insert events in workflow order.
+CREATE VIEW IF NOT EXISTS kpi_items AS
+WITH first_fail AS (
+ SELECT outbound_id, MIN(event_id) AS first_id,
+        MAX(reason IS '바코드 미인식') AS barcode
+ FROM events WHERE stage='VERIFY' AND status='FAIL' GROUP BY outbound_id
+)
+SELECT o.id, o.date, o.order_id, o.status, o.qty, o.minutes,
+       f.first_id IS NOT NULL AS failed, COALESCE(f.barcode,0) AS barcode,
+       EXISTS (SELECT 1 FROM events e WHERE e.outbound_id=o.id AND e.stage='VERIFY'
+               AND e.event_id>f.first_id AND e.status IN ('FAIL','PASS')) AS retried,
+       EXISTS (SELECT 1 FROM events e WHERE e.outbound_id=o.id AND e.stage='VERIFY'
+               AND e.event_id>f.first_id AND e.status='PASS') AS recovered,
+       CASE WHEN o.status='HOLD' THEN COALESCE(p.status,'OPEN') END AS ps_status,
+       CASE WHEN o.status='HOLD' AND p.status='DONE' THEN p.duration_ms END AS ps_ms
+FROM outbound o LEFT JOIN first_fail f ON f.outbound_id=o.id
+LEFT JOIN ps_snapshot p ON p.outbound_id=o.id;
+
+-- A retry can succeed while another item still blocks the order.
+CREATE VIEW IF NOT EXISTS kpi_orders AS
+SELECT date, order_id, MAX(failed) AS affected, MIN(status='SHIPPED') AS shipped,
+       MAX(status IN ('HOLD','ORDER_HOLD')) AS held
+FROM kpi_items GROUP BY date,order_id;
+
+-- Recompute each ratio from raw counts, including the 'all' period.
+CREATE VIEW IF NOT EXISTS kpi_summary AS
+WITH items AS (
+ SELECT date AS period,* FROM kpi_items UNION ALL SELECT 'all',* FROM kpi_items
+), orders_by_period AS (
+ SELECT date AS period,order_id,affected,shipped,held FROM kpi_orders
+ UNION ALL
+ SELECT 'all',order_id,MAX(affected),MIN(shipped),MAX(held) FROM kpi_orders GROUP BY order_id
+), shipments AS (
+ SELECT period, COUNT(*) AS orders, SUM(affected) AS affected_orders,
+        SUM(shipped) AS shipped_orders, SUM(held) AS held_orders
+ FROM orders_by_period GROUP BY period
+), work AS (
+ SELECT period,COUNT(*) AS item_rows,SUM(failed) AS failed_rows,SUM(barcode) AS barcode_rows,
+        SUM(retried) AS retried_rows,SUM(recovered) AS recovered_rows,
+        SUM(status='SHIPPED') AS shipped_rows,
+        SUM(CASE WHEN status='SHIPPED' THEN qty ELSE 0 END) AS shipped_units,
+        ROUND(AVG(CASE WHEN status='SHIPPED' THEN minutes END),1) AS avg_ship_min,
+        SUM(ps_status IS 'OPEN') AS ps_open,SUM(ps_status IS 'WORKING') AS ps_working,
+        SUM(ps_status IS 'DONE') AS ps_done,
+        SUM(CASE WHEN ps_status='DONE' THEN qty ELSE 0 END) AS ps_units,
+        COUNT(ps_ms) AS ps_timed,ROUND(AVG(ps_ms)/60000.0,1) AS ps_avg_min
+ FROM items GROUP BY period
+)
+SELECT period, item_rows, failed_rows, ROUND(100.0*failed_rows/item_rows,1) AS item_error_pct,
+       barcode_rows, ROUND(100.0*barcode_rows/item_rows,1) AS barcode_pct,
+       retried_rows,recovered_rows, ROUND(100.0*recovered_rows/NULLIF(retried_rows,0),1) AS retry_success_pct,
+       shipped_rows,shipped_units,avg_ship_min,
+       orders,affected_orders,ROUND(100.0*affected_orders/orders,1) AS order_error_pct,
+       shipped_orders, ROUND(100.0*shipped_orders/orders,1) AS order_ship_pct,
+       held_orders, ROUND(100.0*held_orders/orders,1) AS order_hold_pct,
+       ps_open,ps_working,ps_done,ps_units,ps_timed,ps_avg_min
+FROM work JOIN shipments USING(period);
+-- SELECT * FROM kpi_summary ORDER BY period;
 
 -- Simulated outbound tote identity: canonical full identifier only.
 CREATE TABLE IF NOT EXISTS simulation_groups (

@@ -39,3 +39,26 @@
 .trace-results td,.trace-results th,.trace-results .history-link{font-size:14px}
 .trace-results .trace-pagination{flex-wrap:wrap}
 @media(max-width:560px){.ship-modes{gap:6px}.ship-modes button{flex:1}.identifier-card .identifier-input input{font-size:16px}}
+
+/* Work-date KPIs use row, shipment, and PS units independently. */
+#snapshot-kpis{container-type:inline-size;margin:24px 0}
+.snapshot-head,.snapshot-cards dl>div,.ps-hours{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.snapshot-head{flex-wrap:wrap;margin-bottom:13px}
+.snapshot-head h2{font-size:20px}
+.snapshot-head p,.snapshot-cards p,.snapshot-help p{margin:4px 0 0;color:#526679;font-size:14px;line-height:1.6}
+.snapshot-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.snapshot-cards .panel{padding:18px 19px 12px;display:flex;flex-direction:column;border-top:3px solid var(--tone);min-width:0}
+.kpi-items{--tone:#00776a}.kpi-orders{--tone:#31579c}.kpi-ps{--tone:#945119}
+.snapshot-cards h3{font-size:17px;margin:0}
+.snapshot-stat{display:flex;align-items:baseline;gap:10px;margin-top:12px;font-size:14px;font-weight:600;color:#526679;flex-wrap:wrap}
+.snapshot-stat strong{font-size:32px;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--tone);letter-spacing:-.8px}
+.snapshot-cards dl{border-top:1px solid var(--line);margin:13px 0 6px;padding-top:8px}
+.snapshot-cards dl>div,.ps-hours{padding:5px 0;font-size:14px;color:#415769;flex-wrap:wrap}
+.snapshot-cards dd{margin:0;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.ps-hours input{font:inherit;font-size:16px;width:110px;min-width:0;padding:5px 7px;border-radius:5px}
+.ps-hours input:invalid{border-color:#bd3d41}
+.kpi-action{display:block;text-align:left;align-self:flex-start;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:var(--tone);padding:10px 0 3px;border:0;background:none;margin-top:auto;text-decoration:underline;text-underline-offset:4px}
+.snapshot-help{margin-top:11px;font-size:14px;color:#364e65}
+.snapshot-help summary{cursor:pointer;font-weight:600}
+@container(max-width:840px){.snapshot-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.snapshot-cards .kpi-ps{grid-column:1/-1}.ps-hours{margin-bottom:5px}}
+@container(max-width:555px){.snapshot-cards{grid-template-columns:1fr}.snapshot-cards .panel{padding:16px}.snapshot-stat strong{font-size:28px}}

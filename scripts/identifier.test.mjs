@@ -15,10 +15,10 @@ function fixture() {
       addEventListener() {}
     },
     localStorage: {getItem: () => null},
-    window: {setInterval() {}, scrollTo() {}}
+    window: {addEventListener() {}, setInterval() {}, scrollTo() {}}
   });
   for (const file of ["data.js", "pda-core.js", "shipping.js", "tote-history.js",
-                      "operations.js", "request-orders.js", "live-sim.js", "app.js"]) {
+                      "operations.js", "request-orders.js", "live-sim.js", "kpi.js", "app.js"]) {
     vm.runInContext(readFileSync(new URL(file, base), "utf8"), context, {filename: file});
   }
   return vm.runInContext("({root, state, shippingState, navigate, render, applyTrace, traceLookup})", context);
