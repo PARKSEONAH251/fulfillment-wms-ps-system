@@ -4,8 +4,8 @@
 .iv p,.iv small,.iv span,.iv time{color:#496174;font-size:14px}
 .iv p{margin:3px 0 10px}
 .iv-box{background:white;border:1px solid #d8e2e8;border-radius:12px;padding:18px;margin:15px 0;min-width:0}
-.iv-h,.iv-input,.iv-tabs,.iv-samples,.iv-pages,.iv-detail li>div{display:flex;align-items:center;gap:9px}
-.iv-h,.iv-detail li>div{justify-content:space-between;flex-wrap:wrap}
+.iv-h,.iv-input,.iv-tabs,.iv-samples{display:flex;align-items:center;gap:9px}
+.iv-h{justify-content:space-between;flex-wrap:wrap}
 .iv-samples,.iv-tabs{flex-wrap:wrap;margin-top:10px}
 .iv button{background:white;color:#244559;border:1px solid #becfd9;border-radius:7px;font:inherit;font-size:14px;font-weight:650;padding:7px 12px;cursor:pointer;line-height:1.4}
 .iv button:hover,.iv button[aria-pressed=true]{color:#005f56;background:#e1f5f0;border-color:#76bdb1}
@@ -13,53 +13,58 @@
 .iv label{display:block;font-size:15px;font-weight:700;margin-bottom:7px}
 .iv input{flex:1;min-width:0;max-width:480px;border:1px solid #a3b6c5;border-radius:7px;padding:11px 13px;font-size:16px;color:#173043;background:white}
 .iv button.iv-go{background:#00796f;color:white;border-color:#00796f;padding:11px 23px;font-size:16px}
-.iv-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 15px}
-.iv-fields>div{padding:12px;background:#f1f5f8;border-radius:8px}
-.iv-fields>div:last-child{background:#e4f6f1;color:#00665d}
-.iv-fields b{display:block;font-size:16px;margin:3px 0 0}
 .iv table{width:100%;min-width:0;border-collapse:collapse}
 .iv td,.iv th{padding:11px 10px;text-align:left;font-size:14px;vertical-align:middle;white-space:normal;border:0;border-bottom:1px solid #e2eaf0;letter-spacing:normal;line-height:1.55}
 .iv th{font-weight:650;color:#425969;background:#f4f7fa}
+.iv-product{overflow:auto;margin:12px 0 15px;border-radius:8px;border:1px solid #d8e2e8}
+.iv-product table{font-variant-numeric:tabular-nums}
+.iv-product th,.iv-product td{white-space:nowrap;padding:10px 12px}
+.iv-product td{border-bottom:0;font-weight:650;font-size:15px}
+.iv-product tr>:last-child{background:#e4f6f1;color:#00665d}
+.iv-product td:last-child{font-weight:800}
 .iv-summary th{width:185px}
-.iv-scroller{overflow:auto}
-.iv-table td,.iv-table th{white-space:nowrap}
-.iv-table small,.iv-table span{display:block}
-.iv .iv-link{color:#006f65;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;background:none}
-.iv .iv-current td,.iv .iv-expanded td{background:#f0faf8}
-.iv-state.HOLD,.iv-fail strong{color:#ad3635}
-.iv-state.ORDER_HOLD{color:#8d550b}
-.iv-state.SHIPPED{color:#006f64}
-.iv-pages{justify-content:center;margin-top:13px}
-.iv-detail{max-width:650px;padding:13px 15px;white-space:normal}
+/* Keep the ledger tabular even on a handheld. Scroll within it in both directions. */
+.iv-scroller{max-height:min(68dvh,690px);overflow:auto;isolation:isolate;border:1px solid #d9e4eb;border-radius:8px;scroll-padding:46px 0 0 100px}
+.iv-scroller:focus-visible{outline:2px solid #00796f;outline-offset:2px}
+.iv .iv-table{border-collapse:separate;border-spacing:0;min-width:max-content;font-variant-numeric:tabular-nums}
+.iv .iv-table td,.iv .iv-table th{white-space:nowrap;padding:8px 11px;line-height:1.4}
+.iv-table thead th{position:sticky;z-index:2;top:0;background:#eaf1f5;color:#304959}
+.iv-table tr>:first-child{position:sticky;left:0;z-index:1;border-right:1px solid #d9e4eb}
+.iv-table thead th:first-child{z-index:3}
+.iv-table tbody tr{--row-color:#fff}
+.iv-table tbody tr:nth-child(even){--row-color:#f7fafc}
+.iv-table tbody tr:hover,.iv-table tbody tr:focus-within{--row-color:#ecf7f6}
+.iv-table tbody tr.iv-current{--row-color:#dff5ef}
+.iv-table tbody td{background:var(--row-color)}
+.iv-table time{font-weight:650;color:#243f51}
+.iv-table .iv-link{line-height:1.3}
+.iv-table .iv-muted{color:#587182;font-weight:400;font-size:13px}
+.iv .iv-link{color:#006f65;border:0;padding:5px 0;text-decoration:underline;text-underline-offset:3px;background:none}
+.iv-stage{font-size:13px;font-weight:700;color:#3c5366}
+.iv-stage.PICK{color:#225c9c}
+.iv-stage.SHIP,.iv-stage.PACK{color:#007366}
+.iv-stage.FAIL{color:#ac2e30}
+.iv-stage.OUT{color:#8f5009}
+.iv-ledger{scroll-margin-top:70px}
+.iv-ledger:focus{outline:2px solid #81c3b8;outline-offset:1px}
+.iv-ledger .iv-tabs{margin-bottom:12px}
+.iv-detail{max-width:680px;margin-top:14px;padding:15px;background:#f0faf8;border-radius:9px;white-space:normal}
 .iv-detail:focus{outline:2px solid #239b8d;outline-offset:-2px}
-.iv-detail ol{list-style:none;padding:0 0 0 12px;margin:15px 0 0}
-.iv-detail li{position:relative;padding:0 0 16px 18px;border-left:2px solid #b3dcd5}
-.iv-detail li:last-child{border:none;padding-bottom:0}
-.iv-detail li:before{content:"";width:10px;height:10px;background:#028474;border-radius:50%;position:absolute;left:-6px;top:6px}
-.iv-detail li.iv-fail:before{background:#bb4848}
-.iv-detail li.iv-wait:before{background:#8c9eac}
-.iv-detail strong{font-weight:500;display:block;margin-top:3px}
-.iv-detail p{margin-bottom:0}
+.iv-detail p{margin:6px 0}
 .iv-anchor{font-size:14px;font-weight:650;color:#006c61;background:transparent;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:5px 0}
 @container(max-width:850px){
- .iv-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .iv-box{padding:13px}
- .iv-table,.iv-table tbody,.iv-table tr,.iv-table td{display:block}
- .iv-table thead{display:none}
- .iv-table .iv-row{margin-top:11px;border:1px solid #dae5e9;border-radius:8px;overflow:hidden}
- .iv-table .iv-row td{white-space:normal;display:grid;grid-template-columns:41% 1fr;gap:1px 7px;align-items:center;padding:7px 10px}
- .iv-row td:before{content:attr(data-label);font-weight:600;color:#516b7d;grid-row:1/3}
- .iv-row td>*{grid-column:2;text-align:left;justify-self:start}
- .iv-table .iv-expanded td{padding:0;white-space:normal}
- .iv-table .iv-link{font-size:16px;padding:5px 0}
+ .iv .iv-table td,.iv .iv-table th{padding:4px 8px;font-size:13px}
+ .iv-scroller{max-height:64dvh}
  .iv-detail{padding:13px 9px}
  .iv-summary th{width:36%}
  .iv-summary td,.iv-summary th{padding:8px}
  .iv button{min-height:40px}
- .iv-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ .iv-tabs{gap:5px}
+ .iv-product td,.iv-product th{font-size:13px;padding:5px 8px}
+ .iv-tabs button{padding:5px 8px}
+ .iv-table time{font-size:12px}
  .iv h1{font-size:22px}
- .iv-fields>div{padding:9px}
- .iv-fields b{font-size:14px}
 }
 .device .iv{width:100%}
 .device .iv-h h2{font-size:16px}
@@ -71,10 +76,6 @@
 .device #pda-session:empty{display:none}
 .device #pda-session:not(:empty){padding:8px 12px 0;background:white}
 .device #pda-session .session-bar{margin:0}
-.iv-out{margin-top:12px;color:#854416;font-size:14px}
-.iv-out summary{cursor:pointer;font-weight:700;padding:6px 0}
-.iv-out article{padding:12px;background:#fff7ed;border-radius:8px;margin-top:7px}
-.iv-out article p{margin:3px 0}
 .iv-reprint summary{cursor:pointer;font-weight:700;color:#00665d}
 .iv-reprint form{margin-top:14px}
 .iv-label{width:min(94vw,465px);max-height:92dvh;border:0;border-radius:12px;padding:17px;color:#122d41}

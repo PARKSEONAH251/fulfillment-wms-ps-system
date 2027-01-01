@@ -2,7 +2,7 @@
 // Shared PC/PDA inventory history. The product summary and the filtered work rows
 // intentionally have different scopes. Neither the page nor the filter changes stock.
 const Inventory = (() => {
- const model={barcode:"",filter:"all",page:1,selected:""};
+ const model={barcode:"",filter:"all",open:false,selected:"",source:""};
  const names={HOLD:"검증 중단",ORDER_HOLD:"동반 대기",SHIPPED:"출고 완료",IN_PROGRESS:"집품 완료",PLANNED:"예정"};
  const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const sum=rows=>rows.reduce((s,r)=>s+r.qty,0);
@@ -26,34 +26,36 @@ const Inventory = (() => {
   return {pick,verify,packer:verify[0]||pack,pack,ship};
  }
  function start(value,selected=""){
-  Object.assign(model,{barcode:String(value).trim(),page:1,filter:"all",selected});
-  if(selected){
-   const i=lookup(model.barcode)?.rows.findIndex(r=>r.id===selected)??-1;
-   if(i>=0)model.page=Math.floor(i/10)+1;
-   else model.selected="";
-  }
+  const barcode=String(value).trim();
+  const direct=selected&&lookup(barcode)?.rows.some(r=>r.id===selected);
+  Object.assign(model,{barcode,filter:"all",selected:direct?selected:"",open:!!direct,source:""});
+ }
+ function productTable(x){
+  const p=x.product;
+  return `<section class="iv-box"><div class="iv-h"><h2>상품 조회 결과</h2><span>FC-01 · 가상 재고</span></div>
+   <div class="iv-product" role="region" aria-label="상품 정보 표" tabindex="0">
+   <table aria-label="상품 및 재고"><thead><tr>
+    <th scope="col">인벤토리 ID</th><th scope="col">SKU ID</th><th scope="col">상품바코드</th><th scope="col">상품명</th><th scope="col">센터 내 재고 현황</th>
+   </tr></thead><tbody><tr>
+    <td>${p.inventoryId}</td><td><button type="button" class="iv-link" data-iv-sku="${p.sku}" aria-expanded="${model.open}" aria-controls="iv-history">${p.sku}</button></td>
+    <td>${p.barcode}</td><td>${p.name}</td><td>${x.stock}개</td>
+   </tr></tbody></table></div>
+   <p>SKU ID를 누르면 이 상품의 재고이력이 ${model.open?"접힙니다":"열립니다"}.</p>
+   ${model.open?summary(x):""}
+  </section>
+  <div id="iv-history" ${model.open?"":"hidden"}>${model.open?history(x)+pmsHistory():""}</div>`;
  }
  function summary(x){
   const p=x.product;
-  const fields=[["상품명",p.name],["SKU ID",p.sku],["인벤토리 ID",p.inventoryId],["센터 재고 현황",x.stock+"개"]];
   const line=(key,value)=>`<tr><th scope="row">${key}</th><td>${value}</td></tr>`;
   const carts=[...new Set([...x.onTote,...x.out].map(r=>r.physicalTote))];
   const virtual=[...new Set([...x.onTote.map(r=>toteDisplayId(r.tote)),...x.out.map(r=>r.virtualTote)])];
-  return `<section class="iv-box"><div class="iv-h"><h2>상품 정보</h2><span>FC-01 · 가상 재고</span></div>
-    <div class="iv-fields">${fields.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
-    <table class="iv-summary"><tbody>
+  return `<table class="iv-summary"><tbody>
      ${line("센터 재고 구성",`가용 ${p.onShelf}개 · 집품 및 검증 중 ${sum(x.onTote)}개 · 포장 후 대기 ${sum(x.packed)}개 · OUT ${sum(x.out)}개`)}
      ${line("OUT권 수 · 가용화 대기",`${x.out.length}건 · ${sum(x.out)}개 <small>출고 취소 후 가용 재고로 전환되기 전</small>`)}
      ${line("가상 토트 담김",virtual.length?`있음 · ${virtual.join(", ")}`:"없음")}
      ${line("실물 카트 토트 번호",carts.join(", ")||"현재 담긴 토트 없음")}
-    </tbody></table>
-    ${x.out.length?`<details class="iv-out"><summary>OUT 이력 ${x.out.length}건 보기</summary>
-     ${x.out.map(c=>`<article><b>${c.id} · ${c.qty}개</b>
-      <p>집품 ${c.pickedAt} · ${c.picker} · ${c.cuCode}</p>
-      <p>${c.location}에서 ${c.physicalTote}에 집품 · ${c.virtualTote}</p>
-      <p>취소 ${c.cancelledAt} · OUT권 수 · 가용화 대기</p></article>`).join("")}
-    </details>`:""}
-   </section>`;
+    </tbody></table>`;
  }
  const who=e=>e?`${e.workerName} · ${e.cuCode}`:"미진행";
  const clock=e=>e?.time?.slice(11)||"—";
@@ -173,47 +175,67 @@ const Inventory = (() => {
    finally{fields.forEach(field=>field.disabled=false);saving=false;setReady(ready);}
   };
  }
+ // Only timestamped movements belong in the ledger. A failed check and its
+ // successful retry are separate events, as are picking and cancelling an OUT.
+ function movements(x){
+  const events=[];
+  for(const r of x.rows){
+   let verified=false;
+   for(const [index,e] of fullOutboundHistory(r).entries()){
+    if(!e.time||e.stage==="ASSIGN")continue;
+    const label={PICK:"집품",VERIFY:verified?"재검증":"검증",PACK:"포장",PRINT:"운송장 출력",SHIP:"출고 완료"}[e.stage];
+    if(e.stage==="VERIFY")verified=true;
+    const info={PICK:r.pickLocation,VERIFY:e.status==="FAIL"?e.reason:"통과",PACK:r.packingStation,
+     PRINT:r.tracking,SHIP:e.workArea}[e.stage];
+    events.push({id:r.id,index,time:e.time,label,stage:e.stage,info,failed:e.status==="FAIL",r,
+     worker:e.workerName,code:e.cuCode||e.worker,virtual:toteDisplayId(r.tote)});
+   }
+  }
+  for(const r of x.out){
+   const base={id:r.id,r,virtual:r.virtualTote};
+   events.push({...base,index:0,time:r.pickedAt,label:"집품",stage:"PICK",info:r.location,worker:r.picker,code:r.cuCode},
+    {...base,index:1,time:r.cancelledAt,label:"출고 취소",stage:"OUT",info:"OUT · 가용화 대기"});
+  }
+  return events.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)||b.index-a.index);
+ }
  function detail(r){
   const f=flow(r);
-  const steps=[
-   ["PICK · 집품",f.pick,`${r.pickLocation}에서 ${r.physicalTote}에 ${r.qty}개 집품 · 가상 토트 ${toteDisplayId(r.tote)}`],
-   ...f.verify.map((e,i)=>[i?"PACK · 재검증":"PACK · 검증",e,e.status==="FAIL"?e.reason+" · 검증 실패":"검증 통과"]),
-   ["PACK · 포장",f.pack,f.pack?r.packingStation:"포장 미완료"],
-   ["운송장 출력",r.labelPrint.time?r.labelPrint:null,r.labelPrint.time?r.tracking:"출력 대기"],
-   ["출고",f.ship,names[r.status]]
-  ];
   return `<section class="iv-detail" id="iv-detail" tabindex="-1">
-   <div class="iv-h"><h3>${r.id} · 이동 이력</h3><button type="button" data-iv-close>접기</button></div>
-   <p>${r.orderId} · ${r.tracking} · ${r.qty}개</p>
+   <div class="iv-h"><h3>${r.id} · ${names[r.status]}</h3><button type="button" data-iv-close>목록으로</button></div>
+   <p>${r.date} · ${r.orderId} · ${r.qty}개 · ${r.tracking}</p>
+   <p>${r.pickLocation} → ${r.physicalTote} · ${toteDisplayId(r.tote)}</p>
+   <p>PICK · ${who(f.pick)} · ${clock(f.pick)}</p>
+   <p>PACK · ${who(f.packer)} · ${f.pack?"포장 "+clock(f.pack):"포장 미완료"}</p>
    <p>${shipmentLabel(r)} <button type="button" data-iv-print="${r.orderId}">운송장 재출력</button></p>
-   <ol>${steps.map(([name,e,text])=>`<li class="${e?.status==="FAIL"?"iv-fail":!e?"iv-wait":""}">
-    <div><b>${name}</b><time>${e?.time||"미진행"}</time></div>
-    ${e?`<strong>${e.workerName} · ${e.cuCode||e.worker}</strong>`:""}<p>${text}</p></li>`).join("")}</ol>
    ${pmsForm(r,f)}
-   </section>`;
+  </section>`;
  }
  function history(x){
-  const options=[["all","전체",x.rows],["errors","검증 오류",x.rows.filter(r=>r.error)],["tote","토트 내",x.onTote],["shipped","출고 완료",x.shipped]];
-  const rows=options.find(([id])=>id===model.filter)[2],pages=Math.max(1,Math.ceil(rows.length/10));
-  const startIndex=(model.page-1)*10;
-  const cells=["작업일 / 출고 번호","수량","집품 로케이션","가상 토트 / 담김","실물 카트 토트","PICK · 집품자 / 시각","PACK · 검증자 / 시각","상태"];
-  const body=rows.slice(startIndex,startIndex+10).map(r=>{
-   const f=flow(r),expanded=model.selected===r.id;
-   const values=[
-    `<span>${r.date}</span><button class="iv-link" data-iv-row="${r.id}" aria-expanded="${expanded}">${r.id}</button>`,
-    r.qty+"개",r.pickLocation,`${toteDisplayId(r.tote)}<small>${r.inVirtualTote?"담김":"이동 완료"}</small>`,r.physicalTote,
-    who(f.pick)+`<small>${clock(f.pick)}</small>`,
-    who(f.packer)+`<small>${f.packer?"검증 "+clock(f.packer)+" · ":""}${f.pack?"포장 "+clock(f.pack):"포장 미완료"}</small>`,
-    `<b class="iv-state ${r.status}">${names[r.status]}</b>${r.error?`<small>${r.reason}</small>`:""}`
-   ];
-   return `<tr class="iv-row${expanded?" iv-current":""}">${values.map((v,i)=>`<td data-label="${cells[i]}">${v}</td>`).join("")}</tr>`+
-     (expanded?`<tr class="iv-expanded"><td colspan="${cells.length}">${detail(r)}</td></tr>`:"");
+  const all=movements(x);
+  const options=[["all","전체",all],["errors","검증 오류",all.filter(e=>e.failed)],
+   ["tote","토트 내",all.filter(e=>e.r.inVirtualTote||e.r.status==="OUT")],
+   ["shipped","출고 완료",all.filter(e=>e.stage==="SHIP")],["out","OUT",all.filter(e=>e.stage==="OUT")]];
+  const rows=options.find(([id])=>id===model.filter)[2];
+  const selected=x.rows.find(r=>r.id===model.selected);
+  const cells=["작업 시각 ↓","작업","출고 번호","작업자 / 쿠코드","작업 내용","수량","가상 토트","실물 카트 토트"];
+  const body=rows.map(e=>{
+   const key=e.id+"-"+e.index;
+   const number=e.r.status==="OUT"?e.id:
+    `<button class="iv-link" data-iv-row="${e.id}" data-iv-key="${key}" aria-expanded="${model.selected===e.id}">${e.id}</button>`;
+   return `<tr class="iv-row${model.selected===e.id?" iv-current":""}">
+    <td><time datetime="${e.time.replace(" ","T")}+09:00">${e.time}</time></td>
+    <td><b class="iv-stage ${e.failed?"FAIL":e.stage}">${e.label}${e.failed?" 실패":""}</b></td>
+    <td>${number}</td>
+    <td>${e.worker?e.worker+' <span class="iv-muted">'+e.code+'</span>':"—"}</td>
+    <td>${e.info}</td><td>${e.r.qty}개</td><td>${e.virtual}</td><td>${e.r.physicalTote}</td>
+   </tr>`;
   }).join("");
-  return `<section class="iv-box"><div class="iv-h"><h2>재고 이동 이력 · ${rows.length}건</h2><span>최근 집품순 · 한국 시간</span></div>
+  return `<section class="iv-box iv-ledger" tabindex="-1">
+   <div class="iv-h"><h2>${x.product.sku} · 재고 이동 이력 ${rows.length}건</h2><span>위쪽이 최신 · 한국 시간</span></div>
    <div class="iv-tabs">${options.map(([id,label,list])=>`<button data-iv-filter="${id}" aria-pressed="${model.filter===id}">${label} ${list.length}</button>`).join("")}</div>
-   <p>출고 번호를 선택하면 이동 이력을 확인하고 PMS를 작성할 수 있습니다.</p>
-   ${body?`<div class="iv-scroller"><table class="iv-table"><thead><tr>${cells.map(c=>"<th>"+c+"</th>").join("")}</tr></thead><tbody>${body}</tbody></table></div>`:'<p class="iv-empty">해당하는 이동 이력이 없습니다.</p>'}
-   ${pages>1?`<div class="iv-pages"><button data-iv-page="${model.page-1}" ${model.page===1?"disabled":""}>이전</button><span>${model.page} / ${pages}</span><button data-iv-page="${model.page+1}" ${model.page===pages?"disabled":""}>다음</button></div>`:""}
+   <p>아래에서 위로 읽으면 작업 순서가 보입니다. 출고 번호를 눌러 PMS를 작성하세요.</p>
+   ${body?`<div class="iv-scroller" role="region" aria-label="시간순 재고이력" tabindex="0"><table class="iv-table" aria-label="재고 이동 이력"><thead><tr>${cells.map((c,i)=>`<th scope="col"${i===0?' aria-sort="descending"':""}>${c}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`:'<p class="iv-empty">해당하는 이동 이력이 없습니다.</p>'}
+   ${selected?detail(selected):""}
   </section>`;
  }
  function view(){
@@ -231,16 +253,20 @@ const Inventory = (() => {
      <button class="iv-go">조회</button></div><p role="status"></p></form>
      <small>예시 · 일반 ${issuedNumbers[0]} / 간선 ${issuedNumbers[1]} / 포장기계 ${issuedNumbers[5]}</small>
     </details>
-    ${x?summary(x)+pmsHistory()+history(x):model.barcode?'<div class="iv-box" role="status">일치하는 상품이 없습니다. 바코드를 확인하세요.</div>':""}
+    ${x?productTable(x):model.barcode?'<div class="iv-box" role="status">일치하는 상품이 없습니다. 바코드를 확인하세요.</div>':""}
    </div>`;
  }
  function bind(root){
   const host=root.querySelector(".iv");
   if(!host)return;
   bindPms(host);
-  function update(focus,scroll=false){
+  function update(focus,scroll=false,preserve=false){
+   const old=preserve&&host.querySelector(".iv-scroller");
+   const offset=old?[old.scrollLeft,old.scrollTop]:null;
    host.outerHTML=view();
    bind(root);
+   const ledger=root.querySelector(".iv-scroller");
+   if(offset&&ledger)ledger.scrollTo(...offset);
    const target=root.querySelector(focus);
    target?.focus({preventScroll:true});
    if(scroll)target?.scrollIntoView({block:"nearest"});
@@ -260,14 +286,22 @@ const Inventory = (() => {
    const d=b.dataset;
    if(d.ivPrint){showWaybill(PDA.getOrder(d.ivPrint));return;}
    if("ivExample" in d){start(d.ivExample);update("#iv-code");}
-   else if(d.ivFilter){Object.assign(model,{page:1,selected:"",filter:d.ivFilter});update('[data-iv-filter][aria-pressed="true"]',true);}
-   else if(d.ivPage){Object.assign(model,{page:Number(d.ivPage),selected:""});update(".iv-link",true);}
+   else if(d.ivSku){
+    Object.assign(model,{open:!model.open,selected:"",source:"",filter:"all"});
+    update(model.open?".iv-ledger":"[data-iv-sku]",true);
+   }
+   else if(d.ivFilter){
+    Object.assign(model,{selected:"",source:"",filter:d.ivFilter});
+    update('[data-iv-filter][aria-pressed="true"]',true);
+   }
    else if(d.ivRow||"ivClose" in d){
-    const id=d.ivRow||model.selected;
-    model.selected=d.ivRow&&model.selected!==id?id:"";
-    update(model.selected?"#iv-detail":'[data-iv-row="'+id+'"]',true);
+    const previous=model.source;
+    const expand=d.ivRow&&model.selected!==d.ivRow;
+    Object.assign(model,{selected:expand?d.ivRow:"",source:expand?d.ivKey:""});
+    const back=previous?'[data-iv-key="'+previous+'"]':'.iv-ledger';
+    update(expand?"#iv-detail":back,true,true);
    }
   });
  }
- return {view,bind,start,flow,lookup,model};
+ return {view,bind,start,flow,lookup,movements,model};
 })();

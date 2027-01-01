@@ -122,3 +122,36 @@ test("미승인·외부 요청 및 이력과 맞지 않는 PMS를 거부한다",
   assert.equal((await call(pc,"/api/pms",{...entry(),...bad})).status,409);
  assert.equal((await (await call(pc,path)).json()).records.length,0);
 });
+
+test("바코드 검색 결과는 5개 열 한 줄로 표시하고 SKU 선택 시에만 재고이력을 연다",()=>{
+ Inventory.start(row.barcode);
+ const page=Inventory.view();
+ const titles=Array.from(page.matchAll(/<th scope="col">([^<]+)<\/th>/g),m=>m[1]);
+ assert.deepEqual(titles,["인벤토리 ID","SKU ID","상품바코드","상품명","센터 내 재고 현황"]);
+ assert.match(page,/data-iv-sku="SKU-1005" aria-expanded="false"/);
+ assert.doesNotMatch(page,/class="iv-table"|class="iv-reports"/);
+ Inventory.model.open=true;
+ const expanded=Inventory.view();
+ assert.match(expanded,/data-iv-sku="SKU-1005" aria-expanded="true"/);
+ assert.match(expanded,/aria-sort="descending"/);
+ assert.equal((expanded.match(/<tr class="iv-row/g)||[]).length,172);
+ assert.doesNotMatch(expanded,/data-iv-page|data-label=/);
+ Inventory.start("8800000001001");
+ assert.equal(Inventory.model.open,false);
+ assert.doesNotMatch(Inventory.view(),/SKU-1005|class="iv-table"/);
+});
+test("전 토트의 실제 이동 시각을 내림차순 정렬하고 재검증·취소를 독립 행으로 보존한다",()=>{
+ for(const p of products){
+  const x=Inventory.lookup(p.barcode),events=Inventory.movements(x);
+  const expected=x.rows.reduce((n,r)=>n+r.events.filter(e=>e.time).length+Number(!!r.labelPrint.time),0)+2*x.out.length;
+  assert.equal(events.length,expected);
+  assert.ok(events.every((e,i)=>e.r.barcode===p.barcode&&e.time&&(!i||events[i-1].time>=e.time)));
+  assert.equal(events.filter(e=>e.stage==="OUT").length,x.out.length);
+  assert.equal(events.filter(e=>e.failed).length,x.rows.filter(r=>r.error).length);
+ }
+ const events=Inventory.movements(Inventory.lookup(row.barcode));
+ assert.deepEqual(Array.from(events.filter(e=>e.id==="OB-00207"),e=>[e.time.slice(11),e.label]),[
+  ["14:57","출고 완료"],["14:54","운송장 출력"],["14:37","포장"],["14:23","재검증"],["14:20","검증"],["14:03","집품"]
+ ]);
+ assert.deepEqual(Array.from(events.filter(e=>e.id===row.id),e=>e.stage),["VERIFY","PICK"]);
+});
